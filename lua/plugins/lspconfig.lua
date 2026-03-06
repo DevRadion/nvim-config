@@ -62,6 +62,7 @@ return {
 				"goimports",
 				"gofumpt",
 				"golangci-lint",
+				"oxlint",
 			},
 		})
 

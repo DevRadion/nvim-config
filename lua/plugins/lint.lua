@@ -5,10 +5,10 @@ return {
 		local lint = require("lint")
 
 		lint.linters_by_ft = {
-			javascript = { "biomejs" },
-			typescript = { "biomejs" },
-			javascriptreact = { "biomejs" },
-			typescriptreact = { "biomejs" },
+			javascript = { "oxlint", "biomejs" },
+			typescript = { "oxlint", "biomejs" },
+			javascriptreact = { "oxlint", "biomejs" },
+			typescriptreact = { "oxlint", "biomejs" },
 			svelte = { "biomejs" },
 			python = { "ruff" },
 			go = { "golangcilint" },
