@@ -24,6 +24,8 @@ return {
 			rust = { "rustfmt" },
 			c = { "clang_format" },
 			cpp = { "clang_format" },
+			objc = { "clang_format" },
+			objcpp = { "clang_format" },
 			go = { "goimports", "gofumpt" },
 		},
 		default_format_opts = {
@@ -37,6 +39,11 @@ return {
 		formatters = {
 			shfmt = {
 				prepend_args = { "-i", "2" },
+			},
+			clang_format = {
+				prepend_args = {
+					"--style=file:" .. vim.fn.stdpath("config") .. "/.clang-format",
+				},
 			},
 		},
 	},

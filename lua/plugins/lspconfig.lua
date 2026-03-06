@@ -68,6 +68,12 @@ return {
 
 		local capabilities = cmp_nvim_lsp.default_capabilities()
 		local on_attach = function(client, bufnr)
+			-- Semantic tokens from clangd override treesitter highlights for ObjC
+			-- (borrowed C parser), causing highlights to vanish after attach
+			if client.name == "clangd" then
+				client.server_capabilities.semanticTokensProvider = nil
+			end
+
 			if
 				client.supports_method("textDocument/inlayHint")
 				and vim.api.nvim_buf_is_valid(bufnr)
@@ -197,7 +203,14 @@ return {
 				},
 			},
 			clangd = {
-				cmd = { "clangd", "--background-index", "--clang-tidy", "--completion-style=detailed" },
+				cmd = {
+					"clangd",
+					"--background-index",
+					"--clang-tidy",
+					"--completion-style=detailed",
+					"--header-insertion=never",
+				},
+				filetypes = { "c", "cpp", "objc", "objcpp" },
 			},
 			gopls = {
 				settings = {

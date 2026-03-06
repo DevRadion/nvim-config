@@ -9,6 +9,9 @@ return {
 
 		local treesitter = require("nvim-treesitter.configs")
 
+		-- No dedicated ObjC grammar exists; reuse C parser for syntax highlighting
+		vim.treesitter.language.register("c", { "objc", "objcpp" })
+
 		treesitter.setup({
 			parser_install_dir = parser_install_dir,
 			highlight = {
