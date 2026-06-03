@@ -32,7 +32,11 @@ return {
 		default_format_opts = {
 			lsp_format = "fallback",
 		},
-		format_on_save = function()
+		format_on_save = function(bufnr)
+			if vim.bo[bufnr].filetype == "swift" then
+				return
+			end
+
 			if vim.g.autoformat then
 				return { timeout_ms = 500 }
 			end

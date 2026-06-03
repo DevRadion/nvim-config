@@ -12,35 +12,14 @@ local function notify(message, level)
 	vim.notify(message, level or vim.log.levels.INFO, { title = "iOS local workflow" })
 end
 
-local function git(args, root)
-	local command = { "git", "-C", root }
-	vim.list_extend(command, args)
-	local output = vim.fn.system(command)
-	return vim.v.shell_error == 0, vim.trim(output)
-end
-
-local function append_unique(path, lines)
-	local existing = {}
-	if vim.fn.filereadable(path) == 1 then
-		for _, line in ipairs(vim.fn.readfile(path)) do
-			existing[line] = true
-		end
+local function restart_sourcekit()
+	if vim.fn.has("nvim-0.12") == 1 and pcall(vim.cmd, "lsp restart sourcekit") then
+		return
 	end
 
-	local additions = {}
-	for _, line in ipairs(lines) do
-		if not existing[line] then
-			table.insert(additions, line)
-		end
+	for _, client in ipairs(vim.lsp.get_clients({ name = "sourcekit" })) do
+		client.stop(true)
 	end
-
-	if #additions == 0 then
-		return 0
-	end
-
-	vim.fn.mkdir(vim.fn.fnamemodify(path, ":h"), "p")
-	vim.fn.writefile(additions, path, "a")
-	return #additions
 end
 
 local function find_first(root, patterns)
@@ -67,6 +46,81 @@ local function find_project_file(root)
 	end
 end
 
+local function build_server_path(root)
+	return root .. "/buildServer.json"
+end
+
+local function read_project_settings(root)
+	local path = root .. "/.nvim/xcodebuild/settings.json"
+	if vim.fn.filereadable(path) == 0 then
+		return {}
+	end
+
+	local ok, settings = pcall(vim.json.decode, table.concat(vim.fn.readfile(path), "\n"))
+	if ok and type(settings) == "table" then
+		return settings
+	end
+
+	return {}
+end
+
+local pending_build_server_roots = {}
+local missing_build_server_setup_roots = {}
+
+function M.ensure_build_server(root)
+	if vim.fn.filereadable(build_server_path(root)) == 1 or pending_build_server_roots[root] then
+		return
+	end
+
+	if vim.fn.executable("xcode-build-server") == 0 then
+		if not missing_build_server_setup_roots[root] then
+			missing_build_server_setup_roots[root] = true
+			notify(
+				"xcode-build-server is required for SourceKit in Xcode projects. Run: brew install xcode-build-server",
+				vim.log.levels.ERROR
+			)
+		end
+		return
+	end
+
+	local settings = read_project_settings(root)
+	local project_flag, project_path = find_project_file(root)
+	project_path = settings.projectFile or project_path
+	if project_path then
+		project_flag = project_path:match("%.xcodeproj/?$") and "-project" or "-workspace"
+	end
+
+	local scheme = settings.scheme or vim.g.xcodebuild_scheme
+	if not project_path or not scheme or scheme == "" then
+		if not missing_build_server_setup_roots[root] then
+			missing_build_server_setup_roots[root] = true
+			notify(
+				"Run :XcodebuildSetup or :IosSetupBuildServer so SourceKit can resolve this Xcode project",
+				vim.log.levels.WARN
+			)
+		end
+		return
+	end
+
+	pending_build_server_roots[root] = true
+	vim.system(
+		{ "xcode-build-server", "config", project_flag, project_path, "-scheme", scheme },
+		{ cwd = root, text = true },
+		function(result)
+			vim.schedule(function()
+				pending_build_server_roots[root] = nil
+				local output = vim.trim((result.stdout or "") .. (result.stderr or ""))
+				if result.code == 0 then
+					notify("Created buildServer.json for " .. scheme .. "; restarting SourceKit-LSP")
+					restart_sourcekit()
+				else
+					notify(output ~= "" and output or "Failed to create buildServer.json", vim.log.levels.ERROR)
+				end
+			end)
+		end
+	)
+end
+
 function M.setup_build_server()
 	if vim.fn.executable("xcode-build-server") == 0 then
 		notify("xcode-build-server is not installed. Run: brew install xcode-build-server", vim.log.levels.ERROR)
@@ -74,13 +128,18 @@ function M.setup_build_server()
 	end
 
 	local root = project_root()
+	local settings = read_project_settings(root)
 	local project_flag, project_path = find_project_file(root)
+	project_path = settings.projectFile or project_path
+	if project_path then
+		project_flag = project_path:match("%.xcodeproj/?$") and "-project" or "-workspace"
+	end
 	if not project_flag then
 		notify("No .xcworkspace or .xcodeproj found under " .. root, vim.log.levels.ERROR)
 		return
 	end
 
-	local scheme = vim.g.xcodebuild_scheme
+	local scheme = settings.scheme or vim.g.xcodebuild_scheme
 	local run = function(selected_scheme)
 		if not selected_scheme or selected_scheme == "" then
 			notify("A scheme is required to create buildServer.json", vim.log.levels.ERROR)
@@ -95,9 +154,11 @@ function M.setup_build_server()
 			"-scheme",
 			selected_scheme,
 		}
-		local output = vim.fn.system(command)
-		if vim.v.shell_error == 0 then
-			notify("Created buildServer.json for " .. selected_scheme)
+		local result = vim.system(command, { cwd = root, text = true }):wait()
+		local output = vim.trim((result.stdout or "") .. (result.stderr or ""))
+		if result.code == 0 then
+			notify("Created buildServer.json for " .. selected_scheme .. "; restarting SourceKit-LSP")
+			restart_sourcekit()
 		else
 			notify(output, vim.log.levels.ERROR)
 		end
@@ -111,86 +172,9 @@ function M.setup_build_server()
 	vim.ui.input({ prompt = "Xcode scheme: " }, run)
 end
 
-local function tracked_project_metadata(root)
-	local candidates = vim.fs.find(function(name, path)
-		local full_path = path .. "/" .. name
-		return full_path:match("%.xcodeproj/project%.pbxproj$") or full_path:match("Package%.resolved$")
-	end, { path = root, type = "file", limit = math.huge })
-
-	local tracked = {}
-	for _, path in ipairs(candidates) do
-		local relative = vim.fs.relpath(root, path) or path
-		local ok = git({ "ls-files", "--error-unmatch", relative }, root)
-		if ok then
-			table.insert(tracked, relative)
-		end
-	end
-	return tracked
-end
-
-function M.local_dev_ignore(apply_skip_worktree)
-	local root = project_root()
-	local ok = git({ "rev-parse", "--is-inside-work-tree" }, root)
-	if not ok then
-		notify(root .. " is not a git repository", vim.log.levels.ERROR)
-		return
-	end
-
-	local added = append_unique(root .. "/.git/info/exclude", {
-		"# Local Neovim iOS workflow",
-		"buildServer.json",
-		".nvim/",
-		"xcuserdata/",
-		"*.xcuserstate",
-	})
-
-	local tracked = tracked_project_metadata(root)
-	if apply_skip_worktree then
-		for _, path in ipairs(tracked) do
-			git({ "update-index", "--skip-worktree", path }, root)
-		end
-		notify(
-			("Updated .git/info/exclude (%d new lines) and marked %d tracked Xcode metadata files skip-worktree"):format(
-				added,
-				#tracked
-			)
-		)
-		return
-	end
-
-	local message = ("Updated .git/info/exclude (%d new lines). Hot-reload SPM packages still modify tracked Xcode files."):format(
-		added
-	)
-	if #tracked > 0 then
-		message = message
-			.. " Run :IosLocalDevIgnore! to mark project.pbxproj/Package.resolved skip-worktree locally, and :IosLocalDevUnignore to undo it."
-	end
-	notify(message)
-end
-
-function M.local_dev_unignore()
-	local root = project_root()
-	local tracked = tracked_project_metadata(root)
-	for _, path in ipairs(tracked) do
-		git({ "update-index", "--no-skip-worktree", path }, root)
-	end
-	notify(("Removed skip-worktree from %d tracked Xcode metadata files"):format(#tracked))
-end
-
 function M.setup()
 	vim.api.nvim_create_user_command("IosSetupBuildServer", M.setup_build_server, {
 		desc = "Create buildServer.json for sourcekit-lsp with xcode-build-server",
-	})
-
-	vim.api.nvim_create_user_command("IosLocalDevIgnore", function(opts)
-		M.local_dev_ignore(opts.bang)
-	end, {
-		bang = true,
-		desc = "Ignore local iOS Neovim artifacts; bang also marks Xcode metadata skip-worktree",
-	})
-
-	vim.api.nvim_create_user_command("IosLocalDevUnignore", M.local_dev_unignore, {
-		desc = "Undo local skip-worktree marks for Xcode metadata",
 	})
 end
 

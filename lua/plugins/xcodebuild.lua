@@ -1,5 +1,22 @@
 local progress_handle
 
+local function xcodebuild_jobs()
+	local output = vim.fn.system({ "sysctl", "-n", "hw.ncpu" })
+	local cpus = tonumber(vim.trim(output))
+	return tostring(math.max(1, cpus or 1))
+end
+
+local function xcodebuild_incremental_args()
+	return {
+		"-parallelizeTargets",
+		"-jobs",
+		xcodebuild_jobs(),
+		"-disableAutomaticPackageResolution",
+		"-skipPackagePluginValidation",
+		"-skipMacroValidation",
+	}
+end
+
 local function xcodebuild_offline_enabled()
 	local script = vim.fn.expand("~/Library/xcodebuild.nvim/xcodebuild_offline")
 	if vim.fn.executable(script) == 0 then
@@ -41,8 +58,6 @@ return {
 		"XcodebuildTest",
 		"XcodebuildProjectManager",
 		"IosSetupBuildServer",
-		"IosLocalDevIgnore",
-		"IosLocalDevUnignore",
 	},
 	keys = {
 		{ "<leader>X", "<cmd>XcodebuildPicker<cr>", desc = "Show Xcodebuild Actions" },
@@ -78,8 +93,8 @@ return {
 				reload_on_cwd_change = true,
 			},
 			commands = {
-				extra_build_args = { "-parallelizeTargets" },
-				extra_test_args = { "-parallelizeTargets" },
+				extra_build_args = xcodebuild_incremental_args(),
+				extra_test_args = xcodebuild_incremental_args(),
 				keep_device_cache = true,
 			},
 			project_manager = {
@@ -140,7 +155,7 @@ return {
 				},
 				xcode_build_server = {
 					enabled = true,
-					guess_scheme = true,
+					guess_scheme = false,
 				},
 				neo_tree = { enabled = true },
 				telescope_nvim = { enabled = true },

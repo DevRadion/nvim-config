@@ -89,6 +89,7 @@ return {
 
 			map("n", "gD", vim.lsp.buf.declaration, "Go to Declaration")
 			map("n", "gd", vim.lsp.buf.definition, "Go to Definition")
+			map("n", "<leader>gd", vim.lsp.buf.definition, "Go to Definition")
 			map("n", "gi", vim.lsp.buf.implementation, "Go to Implementation")
 			map("n", "gr", vim.lsp.buf.references, "References")
 			map("n", "K", vim.lsp.buf.hover, "Hover")
@@ -103,15 +104,29 @@ return {
 
 		local lspconfig_util = require("lspconfig.util")
 
+		local function sourcekit_root_dir(bufnr, on_dir)
+			local fname = vim.api.nvim_buf_get_name(bufnr)
+			local build_server_root = lspconfig_util.root_pattern("buildServer.json")(fname)
+			local xcode_root = lspconfig_util.root_pattern("*.xcworkspace", "*.xcodeproj")(fname)
+			local root = build_server_root
+				or xcode_root
+				or lspconfig_util.root_pattern("Package.swift")(fname)
+				or lspconfig_util.find_git_ancestor(fname)
+
+			if xcode_root and not build_server_root then
+				require("util.ios_project").ensure_build_server(xcode_root)
+			end
+
+			if root then
+				on_dir(root)
+			end
+		end
+
 		local servers = {
 			sourcekit = {
-				cmd = { vim.trim(vim.fn.system("xcrun -f sourcekit-lsp")) },
+				cmd = { vim.trim(vim.fn.system("xcrun --find sourcekit-lsp")) },
 				filetypes = { "swift", "objc", "objcpp" },
-				root_dir = function(fname)
-					return lspconfig_util.root_pattern("buildServer.json", "Package.swift")(fname)
-						or lspconfig_util.root_pattern("*.xcworkspace", "*.xcodeproj")(fname)
-						or lspconfig_util.find_git_ancestor(fname)
-				end,
+				root_dir = sourcekit_root_dir,
 			},
 			lua_ls = {
 				settings = {

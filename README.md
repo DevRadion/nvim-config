@@ -9,10 +9,12 @@ brew install xcp xcode-build-server xcbeautify pipx rg jq coreutils swiftformat 
 pipx install pymobiledevice3
 ```
 
-Open an iOS project from its repository root, run `:XcodebuildSetup`, then run `:IosSetupBuildServer` once. xcodebuild.nvim stores the selected project/scheme/device/test plan in project-local `.nvim/`, restores it on the next Neovim start, and reloads it when `cwd` changes. `:IosSetupBuildServer` creates project-local `buildServer.json` so SourceKit-LSP can resolve Xcode workspace/project targets.
+Open an iOS project from its repository root, run `:XcodebuildSetup`, then run `:IosSetupBuildServer` once. xcodebuild.nvim stores the selected project/scheme/device/test plan in project-local `.nvim/`, restores it on the next Neovim start, and reloads it when `cwd` changes. `:IosSetupBuildServer` creates project-local `buildServer.json` so SourceKit-LSP can resolve Xcode workspace/project targets, and should be rerun after changing schemes.
 
 Incremental build speed defaults:
-- build/test pass `-parallelizeTargets`
+- build/test pass `-parallelizeTargets -jobs <cpu-count>`
+- build/test pass `-disableAutomaticPackageResolution`, so existing `Package.resolved`/SourcePackages are reused instead of resolving packages on every incremental build
+- package plugin and macro validation are skipped for CLI builds (`-skipPackagePluginValidation -skipMacroValidation`)
 - selected device cache is kept across project/scheme changes
 - Xcode < 26 can use xcodebuild.nvim offline mode if the protected helper exists at `~/Library/xcodebuild.nvim/xcodebuild_offline`
 
@@ -99,17 +101,12 @@ This only blocks `developerservices2.apple.com` during xcodebuild.nvim builds an
 | --- | --- |
 | `:XcodebuildSetup` | Pick project, scheme, build config, device, and test plan |
 | `:IosSetupBuildServer` | Create project-local `buildServer.json` for SourceKit-LSP |
-| `:IosLocalDevIgnore` | Add safe local Neovim/iOS artifacts to `.git/info/exclude` |
-| `:IosLocalDevIgnore!` | Also mark tracked Xcode metadata `skip-worktree` for local-only SPM package additions |
-| `:IosLocalDevUnignore` | Undo local `skip-worktree` marks before intentionally editing Xcode metadata |
-
-For local-only hot reload, add HotSwiftUI/InjectionNext packages in Xcode, then run `:IosLocalDevIgnore!` once so `.nvim/`, `buildServer.json`, and the required `project.pbxproj`/`Package.resolved` changes stay local. Undo with `:IosLocalDevUnignore` before making real project-file changes that should be committed.
 
 ### LSP / Diagnostics
 | Key | Action |
 | --- | --- |
 | `gD` | Go to declaration |
-| `gd` | Go to definition |
+| `gd` / `<leader>gd` | Go to definition |
 | `gi` | Go to implementation |
 | `gr` | References |
 | `K` | Hover |
