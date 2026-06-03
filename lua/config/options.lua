@@ -27,6 +27,7 @@ vim.opt.smoothscroll = true
 
 vim.g.autoformat = true
 vim.opt.autowrite = true
+vim.opt.autoread = true
 vim.opt.conceallevel = 2
 
 vim.opt.termguicolors = true

@@ -3,6 +3,10 @@ vim.schedule(function()
 	vim.opt.clipboard = "unnamedplus"
 end)
 
+vim.fn.timer_start(2000, function()
+	vim.cmd("silent! checktime")
+end, { ["repeat"] = -1 })
+
 -- Highlight on yank
 vim.api.nvim_create_autocmd("TextYankPost", {
 	desc = "Highlight when yanking (copying) text",

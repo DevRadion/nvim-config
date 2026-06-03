@@ -11,6 +11,7 @@ return {
 			typescriptreact = { "oxlint", "biomejs" },
 			svelte = { "biomejs" },
 			python = { "ruff" },
+			swift = { "swiftlint" },
 			go = { "golangcilint" },
 		}
 
@@ -19,6 +20,10 @@ return {
 		vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost", "InsertLeave" }, {
 			group = lint_augroup,
 			callback = function()
+				if vim.endswith(vim.fn.bufname(), "swiftinterface") then
+					return
+				end
+
 				lint.try_lint()
 			end,
 		})

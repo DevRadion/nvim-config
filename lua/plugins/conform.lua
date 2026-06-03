@@ -26,6 +26,7 @@ return {
 			cpp = { "clang_format" },
 			objc = { "clang_format" },
 			objcpp = { "clang_format" },
+			swift = { "swiftformat" },
 			go = { "goimports", "gofumpt" },
 		},
 		default_format_opts = {

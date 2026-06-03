@@ -8,6 +8,7 @@ return {
 		dashboard = { enabled = false },
 		explorer = { enabled = false },
 		indent = { enabled = true },
+		image = { enabled = true },
 		input = { enabled = true },
 		lazygit = { enabled = true },
 		picker = {

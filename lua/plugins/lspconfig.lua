@@ -6,6 +6,7 @@ return {
 		"mason-org/mason-lspconfig.nvim",
 		"WhoIsSethDaniel/mason-tool-installer.nvim",
 		"hrsh7th/cmp-nvim-lsp",
+		{ "antosha417/nvim-lsp-file-operations", config = true },
 		{
 			"folke/lazydev.nvim",
 			ft = "lua",
@@ -100,7 +101,18 @@ return {
 			map("n", "<leader>rs", "<cmd>LspRestart<cr>", "Restart LSP")
 		end
 
+		local lspconfig_util = require("lspconfig.util")
+
 		local servers = {
+			sourcekit = {
+				cmd = { vim.trim(vim.fn.system("xcrun -f sourcekit-lsp")) },
+				filetypes = { "swift", "objc", "objcpp" },
+				root_dir = function(fname)
+					return lspconfig_util.root_pattern("buildServer.json", "Package.swift")(fname)
+						or lspconfig_util.root_pattern("*.xcworkspace", "*.xcodeproj")(fname)
+						or lspconfig_util.find_git_ancestor(fname)
+				end,
+			},
 			lua_ls = {
 				settings = {
 					Lua = {
