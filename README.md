@@ -1,35 +1,14 @@
 # nvim
 
-Minimal Neovim config focused on fast editing, LSP, search, and iOS development from Neovim.
+Minimal Neovim config focused on fast editing, LSP, and search.
 
-## iOS Prerequisites
-
-```bash
-brew install xcp xcode-build-server xcbeautify pipx rg jq coreutils swiftformat swiftlint
-pipx install pymobiledevice3
-```
-
-Open an iOS project from its repository root, run `:XcodebuildSetup`, then run `:IosSetupBuildServer` once. xcodebuild.nvim stores the selected project/scheme/device/test plan in project-local `.nvim/`, restores it on the next Neovim start, and reloads it when `cwd` changes. `:IosSetupBuildServer` creates project-local `buildServer.json` so SourceKit-LSP can resolve Xcode workspace/project targets, and should be rerun after changing schemes.
-
-Incremental build speed defaults:
-- build/test pass `-parallelizeTargets -jobs <cpu-count>`
-- build/test pass `-disableAutomaticPackageResolution`, so existing `Package.resolved`/SourcePackages are reused instead of resolving packages on every incremental build
-- package plugin and macro validation are skipped for CLI builds (`-skipPackagePluginValidation -skipMacroValidation`)
-- selected device cache is kept across project/scheme changes
-- Xcode < 26 can use xcodebuild.nvim offline mode if the protected helper exists at `~/Library/xcodebuild.nvim/xcodebuild_offline`
-
-To enable offline mode for Xcode < 26, run once:
+## Swift IntelliSense
 
 ```bash
-DEST="$HOME/Library/xcodebuild.nvim" && \
-  SOURCE="$HOME/.local/share/nvim/lazy/xcodebuild.nvim/tools/xcodebuild_offline" && \
-  ME="$(whoami)" && \
-  sudo install -d -m 755 -o root "$DEST" && \
-  sudo install -m 755 -o root "$SOURCE" "$DEST" && \
-  sudo bash -c "echo \"$ME ALL = (ALL) NOPASSWD: $DEST/xcodebuild_offline\" >> /etc/sudoers"
+brew install swiftformat swiftlint
 ```
 
-This only blocks `developerservices2.apple.com` during xcodebuild.nvim builds and is not enabled on Xcode 26+.
+Neovim uses SourceKit-LSP for Swift completion, diagnostics, navigation, hover, code actions, and rename. It does not manage Xcode builds, tests, devices, or debugging.
 
 ## Keymaps
 
@@ -67,40 +46,6 @@ This only blocks `developerservices2.apple.com` during xcodebuild.nvim builds an
 | `<leader>\`` | Alternate buffer |
 | `<leader>bd` | Delete current buffer |
 | `<leader>bo` | Delete other buffers |
-
-### iOS / Xcode
-| Key | Action |
-| --- | --- |
-| `<leader>X` | Show xcodebuild.nvim actions |
-| `<leader>xf` | Show Xcode project manager actions |
-| `<leader>xb` | Build project |
-| `<leader>xB` | Build for testing |
-| `<leader>xr` | Build and run project |
-| `<leader>xt` | Run tests / selected tests in visual mode |
-| `<leader>xT` | Run current test class |
-| `<leader>x.` | Repeat last test run |
-| `<leader>xl` | Toggle build logs |
-| `<leader>xc` | Toggle code coverage |
-| `<leader>xC` | Show code coverage report |
-| `<leader>xe` | Toggle test explorer |
-| `<leader>xp` | Generate and show preview |
-| `<leader>x<cr>` | Toggle preview |
-| `<leader>xd` | Select device |
-| `<leader>xq` | Show quickfix list |
-| `<leader>xa` | Show Xcode code actions |
-| `<leader>dd` | Build and debug |
-| `<leader>dr` | Debug without building |
-| `<leader>dt` | Debug tests |
-| `<leader>dT` | Debug class tests |
-| `<leader>b` | Toggle breakpoint |
-| `<leader>B` | Toggle message breakpoint |
-| `<leader>dx` | Terminate debugger |
-
-### iOS Local Setup Commands
-| Command | Action |
-| --- | --- |
-| `:XcodebuildSetup` | Pick project, scheme, build config, device, and test plan |
-| `:IosSetupBuildServer` | Create project-local `buildServer.json` for SourceKit-LSP |
 
 ### LSP / Diagnostics
 | Key | Action |
